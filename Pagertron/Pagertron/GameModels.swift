@@ -251,8 +251,12 @@ struct FloatingScore {
     let isBugScore: Bool
     
     init(score: Int, position: CGPoint, isBugScore: Bool = false) {
+        self.init(text: isBugScore ? "SQUASHED THE BUG +\(score)" : "+\(score)", position: position, isBugScore: isBugScore)
+    }
+
+    init(text: String, position: CGPoint, isBugScore: Bool = false) {
         self.id = UUID()
-        self.text = isBugScore ? "SQUASHED THE BUG +\(score)" : "+\(score)"
+        self.text = text
         self.position = position
         self.time = 0
         self.duration = 1.5

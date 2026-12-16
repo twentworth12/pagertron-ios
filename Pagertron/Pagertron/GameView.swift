@@ -243,9 +243,19 @@ struct HUDView: View {
         )
         ZStack(alignment: .topLeading) {
             Color.clear
-            panel(title: "Score", value: "\(gameVM.score)")
-                .frame(maxWidth: max(frames.score.width, 0), alignment: .leading)
-                .offset(x: frames.score.minX, y: frames.score.minY)
+            VStack(alignment: .leading, spacing: 6) {
+                panel(title: "Score", value: "\(gameVM.score)")
+                Text(String(repeating: "🔥", count: max(gameVM.lives, 0)))
+                    .font(.system(size: 16))
+                    .accessibilityLabel("\(gameVM.lives) lives")
+                if gameVM.weaponUpgraded {
+                    Text("2x \(max(0, Int(ceil(gameVM.weaponUpgradeRemaining))))s")
+                        .font(.system(size: 13, weight: .bold, design: .serif))
+                        .foregroundColor(CRT.orange)
+                }
+            }
+            .frame(maxWidth: max(frames.score.width, 0), alignment: .leading)
+            .offset(x: frames.score.minX, y: frames.score.minY)
             VStack(alignment: .trailing, spacing: 8) {
                 panel(title: "Level", value: "\(gameVM.level)")
                 if gameVM.konamiActive {
@@ -549,6 +559,19 @@ struct OnCallEngineerAwardView: View {
                         .foregroundColor(hitRateColor(gameVM.hitRate))
                 }
                 .padding(.top, 8)
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("ESCALATION POLICY")
+                        .font(.system(size: 14 * scale, weight: .bold, design: .serif))
+                        .foregroundColor(CRT.orange)
+                        .tracking(1)
+                    Text("The primary. Then the secondary. Then everyone who has ever deployed on a Friday.")
+                        .font(.system(size: 14 * scale, weight: .medium, design: .serif))
+                        .foregroundColor(CRT.text)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, 6)
 
                 VStack(alignment: .trailing, spacing: 4) {
                     Text("_________________")

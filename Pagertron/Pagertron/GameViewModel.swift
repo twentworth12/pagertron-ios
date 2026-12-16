@@ -22,6 +22,10 @@ class GameViewModel: ObservableObject {
     
     @Published var level: Int = 1
     @Published var score: Int = 0
+    @Published var lives: Int = GameRules.startingLives
+    @Published var killCount: Int = 0
+    @Published var weaponUpgraded = false
+    @Published var weaponUpgradeRemaining: Double = 0
     
     @Published var konamiActive = false
     @Published var konamiInput: [String] = []
@@ -46,8 +50,6 @@ class GameViewModel: ObservableObject {
     private var bugHasAppearedThisLevel: Bool = false
     private var awaitingPlayfieldSpawn = false
     
-    private let konamiCode = ["ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowLeft", "ArrowRight"]
-    
     init() {
         setupGame()
         loadSettings()
@@ -56,7 +58,9 @@ class GameViewModel: ObservableObject {
     }
     
     func startGame() {
+        let armed = konamiActive
         setupGame()
+        konamiActive = armed
         gameState = .playing
         if playfield.width > 1, playfield.height > 1 {
             setupLevel()
@@ -114,6 +118,10 @@ class GameViewModel: ObservableObject {
     func setupGame() {
         level = 1
         score = 0
+        lives = GameRules.startingLives
+        killCount = 0
+        weaponUpgraded = false
+        weaponUpgradeRemaining = 0
         player = Player(in: playfield)
         pagers = []
         missiles = []
@@ -146,6 +154,9 @@ class GameViewModel: ObservableObject {
         bugHasAppearedThisLevel = false
         bugSpawnTimer?.invalidate()
         scheduleBugSpawn()
+        if pagerCount > 0 {
+            Feel.pagerBuzz()
+        }
         print("Setup level \(level) with \(pagerCount) pagers")
     }
     
@@ -251,10 +262,20 @@ class GameViewModel: ObservableObject {
             player.rotate(by: Double(rotationDirection) * rotationSpeed * deltaTime)
         }
         
+        let weapon = GameRules.weaponTick(
+            upgraded: weaponUpgraded,
+            remaining: weaponUpgradeRemaining,
+            delta: deltaTime
+        )
+        if weapon.upgraded != weaponUpgraded || weapon.remaining != weaponUpgradeRemaining {
+            weaponUpgraded = weapon.upgraded
+            weaponUpgradeRemaining = weapon.remaining
+        }
+
         // Handle continuous shooting (after initial shot)
         if isShooting {
             let currentTime = Date()
-            let shotInterval = 0.12 // Faster rate for better responsiveness
+            let shotInterval = GameRules.shotInterval(upgraded: weaponUpgraded)
             if currentTime.timeIntervalSince(lastShotTime) >= shotInterval {
                 let missile = Missile(
                     position: player.position,
@@ -342,6 +363,13 @@ class GameViewModel: ObservableObject {
                     
                     // Track pager kill
                     totalPagersKilled += 1
+                    killCount += 1
+                    if GameRules.shouldStartWeaponUpgrade(killCount: killCount, alreadyUpgraded: weaponUpgraded) {
+                        weaponUpgraded = true
+                        weaponUpgradeRemaining = GameRules.weaponDuration
+                        floatingScores.append(FloatingScore(text: "2x FIRE RATE", position: pager.position))
+                    }
+                    Feel.crunch()
                     
                     break
                 }
@@ -368,6 +396,8 @@ class GameViewModel: ObservableObject {
                     
                     // Track bug kill
                     totalBugsKilled += 1
+                    lives = GameRules.livesAfterBug(lives)
+                    Feel.crunch()
                     
                     // Remove bug
                     bug = nil
@@ -396,7 +426,17 @@ class GameViewModel: ObservableObject {
         
         // Add explosion at player position
         explosions.append(Explosion(position: player.position, duration: 1.5))
-        
+
+        if GameRules.survivesHit(lives) {
+            lives = GameRules.livesAfterHit(lives)
+            player.position = CGPoint(x: playfield.width / 2, y: playfield.height / 2)
+            player.velocity = .zero
+            player.isThrusting = false
+            player.invulnerableTime = GameRules.respawnInvulnerability
+            return
+        }
+
+        lives = 0
         // Use async to avoid publishing changes during view updates
         DispatchQueue.main.async {
             self.gameOver()
@@ -404,7 +444,8 @@ class GameViewModel: ObservableObject {
     }
     
     private func gameOver() {
-        gameState = .gameOver
+        gameState = .finale
+        Feel.thud()
         stopGameLoop()
         // Switch back to intro music
         AudioManager.shared.playIntroMusic()
@@ -497,20 +538,14 @@ class GameViewModel: ObservableObject {
     }
     
     func handleKonamiInput(_ input: String) {
-        konamiInput.append(input)
-        
-        if konamiInput.count > konamiCode.count {
-            konamiInput.removeFirst()
-        }
-        
-        if konamiInput == konamiCode {
-            konamiActive = true
-            konamiInput = []
-            
-            // Deactivate after 30 seconds
-            DispatchQueue.main.asyncAfter(deadline: .now() + 30.0) {
-                self.konamiActive = false
-            }
+        let step = GameRules.konamiProgress(konamiInput + [input])
+        konamiInput = step.buffer
+        guard step.activated else { return }
+        konamiActive = true
+
+        // Deactivate after 30 seconds
+        DispatchQueue.main.asyncAfter(deadline: .now() + 30.0) {
+            self.konamiActive = false
         }
     }
     

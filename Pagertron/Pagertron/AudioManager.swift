@@ -85,6 +85,17 @@ class AudioManager: ObservableObject {
             // Load saved preference if no other audio is playing
             isMuted = UserDefaults.standard.bool(forKey: "pagertronMusicMuted")
         }
+
+        NotificationCenter.default.addObserver(
+            forName: UserDefaults.didChangeNotification,
+            object: nil,
+            queue: .main
+        ) { _ in
+            let stored = UserDefaults.standard.bool(forKey: "pagertronMusicMuted")
+            if stored != AudioManager.shared.isMuted {
+                AudioManager.shared.isMuted = stored
+            }
+        }
     }
     
     func playIntroMusic() {

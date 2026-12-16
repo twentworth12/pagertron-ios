@@ -26,6 +26,22 @@
 			<key>Type</key>
 			<string>PSGroupSpecifier</string>
 			<key>Title</key>
+			<string>Audio</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSToggleSwitchSpecifier</string>
+			<key>Title</key>
+			<string>Mute</string>
+			<key>Key</key>
+			<string>pagertronMusicMuted</string>
+			<key>DefaultValue</key>
+			<false/>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
 			<string>About</string>
 			<key>FooterText</key>
 			<string>PagerTron - A classic arcade-style game. Use the virtual joystick to move and tap the right side of the screen to shoot. Avoid the pagers and destroy them to advance through levels!</string>
