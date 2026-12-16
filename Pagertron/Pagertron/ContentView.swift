@@ -55,11 +55,13 @@ struct ContentView: View {
 }
 
 struct MenuView: View {
-    let gameVM: GameViewModel
+    @ObservedObject var gameVM: GameViewModel
     var chrome: ChromeReading
+    @ObservedObject private var audio = AudioManager.shared
     @State private var pulseScale: CGFloat = 1.0
     @State private var titlePulse: CGFloat = 1.0
     @State private var scanlineOffset: CGFloat = -100
+    @State private var showStatus = false
 
     private var window: CGSize {
         chrome.size.width > 1 ? chrome.size : CGSize(width: 390, height: 844)
@@ -109,19 +111,16 @@ struct MenuView: View {
                 scanlineOffset = height + 100
             }
         }
+        .sheet(isPresented: $showStatus) {
+            StatusPageView()
+        }
     }
 
     private var titleBlock: some View {
         VStack(spacing: 30) {
-            AsyncImage(url: URL(string: "https://media.licdn.com/dms/image/v2/D4E0BAQFJhMcjf87eCA/company-logo_200_200/company-logo_200_200/0/1709897084853/incident_io_logo?e=2147483647&v=beta&t=YhaUWh2pX9QqQKlHsXxEjzyd6KCbH5ntKRAJ6fx2SP4")) { image in
-                image
-                    .resizable()
-                    .aspectRatio(contentMode: .fit)
-            } placeholder: {
-                Text("🚨")
-                    .font(.system(size: 40))
-            }
-            .frame(width: 60, height: 60)
+            Text("📟")
+                .font(.system(size: 52))
+                .accessibilityHidden(true)
 
             VStack(spacing: -10) {
                 Text("PagerTron")
@@ -140,7 +139,22 @@ struct MenuView: View {
                     .minimumScaleFactor(0.5)
                     .frame(maxWidth: window.width * 0.8)
             }
+
+            if gameVM.konamiActive {
+                Text("Konami armed")
+                    .font(.system(size: 14, weight: .bold, design: .serif))
+                    .foregroundColor(CRT.orange)
+            }
         }
+        .contentShape(Rectangle())
+        .gesture(
+            DragGesture(minimumDistance: 24)
+                .onEnded { value in
+                    guard let input = GameRules.konamiInput(dx: value.translation.width, dy: value.translation.height) else { return }
+                    gameVM.handleKonamiInput(input)
+                }
+        )
+        .accessibilityHint("Swipe up, up, down, down, left, right, left, right on the title.")
     }
 
     private var buttons: some View {
@@ -159,6 +173,21 @@ struct MenuView: View {
             BlinkingText(text: "Insert coin")
                 .font(.system(size: min(18, max(window.height * 0.035, 14)), weight: .medium, design: .serif))
                 .foregroundColor(CRT.orange)
+
+            Button("Declare incident") {
+                showStatus = true
+            }
+            .font(.system(size: min(18, max(window.height * 0.03, 14)), weight: .bold, design: .serif))
+            .foregroundColor(CRT.orange)
+            .padding(.horizontal, 22)
+            .padding(.vertical, 10)
+            .overlay(RoundedRectangle(cornerRadius: 18).stroke(CRT.orange, lineWidth: 1.5))
+
+            Button(audio.isMuted ? "Unmute" : "Mute") {
+                audio.isMuted.toggle()
+            }
+            .font(.system(size: 16, weight: .medium, design: .serif))
+            .foregroundColor(CRT.muted)
         }
     }
 
@@ -266,15 +295,9 @@ struct IncidentIOFinalScreen: View {
     var body: some View {
         DuoColumns(chrome: chrome) {
             VStack(spacing: 20) {
-                AsyncImage(url: URL(string: "https://media.licdn.com/dms/image/v2/D4E0BAQFJhMcjf87eCA/company-logo_200_200/company-logo_200_200/0/1709897084853/incident_io_logo?e=2147483647&v=beta&t=YhaUWh2pX9QqQKlHsXxEjzyd6KCbH5ntKRAJ6fx2SP4")) { image in
-                    image
-                        .resizable()
-                        .aspectRatio(contentMode: .fit)
-                } placeholder: {
-                    Text("🚨")
-                        .font(.system(size: min(100, window.height * 0.12)))
-                }
-                .frame(width: min(120, window.width * 0.28), height: min(120, window.height * 0.16))
+                Text("📟")
+                    .font(.system(size: min(72, window.height * 0.1)))
+                    .accessibilityHidden(true)
 
                 Text("Move fast when you break things.")
                     .font(.system(size: min(32, window.height * 0.045), weight: .bold, design: .serif))
@@ -342,28 +365,110 @@ struct IncidentIOFinalScreen: View {
 struct FinaleView: View {
     let gameVM: GameViewModel
     var chrome: ChromeReading
+    @State private var letters = ["A", "A", "A"]
+    @State private var saved = false
+    @State private var board: [HighScoreEntry] = []
 
     private var window: CGSize {
         chrome.size.width > 1 ? chrome.size : CGSize(width: 390, height: 844)
     }
 
+    private var initials: String { letters.joined() }
+
     var body: some View {
         ZStack {
             CRT.background.ignoresSafeArea()
             DuoColumns(chrome: chrome) {
-                Text("🎆 Finale! 🎆")
-                    .font(.system(size: min(48, window.height * 0.07), weight: .bold, design: .serif))
-                    .foregroundColor(CRT.orange)
-                    .minimumScaleFactor(0.5)
-                    .multilineTextAlignment(.center)
+                VStack(spacing: 16) {
+                    Text("🎆 Finale! 🎆")
+                        .font(.system(size: min(48, window.height * 0.07), weight: .bold, design: .serif))
+                        .foregroundColor(CRT.orange)
+                        .minimumScaleFactor(0.5)
+                        .multilineTextAlignment(.center)
+                    Text("Magnificent destruction!")
+                        .font(.system(size: min(24, window.height * 0.04), weight: .bold, design: .serif))
+                        .foregroundColor(CRT.text)
+                        .minimumScaleFactor(0.5)
+                        .multilineTextAlignment(.center)
+                    Text("Score \(gameVM.score)")
+                        .font(.system(size: min(28, window.height * 0.045), weight: .bold, design: .serif))
+                        .foregroundColor(CRT.orange)
+                    if HighScoreBoard.qualifies(gameVM.score, in: board), !saved {
+                        initialsPicker
+                    }
+                }
             } secondary: {
-                Text("Magnificent destruction!")
-                    .font(.system(size: min(24, window.height * 0.04), weight: .bold, design: .serif))
-                    .foregroundColor(CRT.text)
-                    .minimumScaleFactor(0.5)
-                    .multilineTextAlignment(.center)
+                VStack(spacing: 16) {
+                    Text("HIGH SCORES")
+                        .font(.system(size: 16, weight: .bold, design: .serif))
+                        .foregroundColor(CRT.orange)
+                        .tracking(1)
+                    if board.isEmpty {
+                        Text("No scores yet")
+                            .font(.system(size: 16, weight: .medium, design: .serif))
+                            .foregroundColor(CRT.muted)
+                    } else {
+                        ForEach(Array(board.enumerated()), id: \.element.id) { index, entry in
+                            HStack {
+                                Text("\(index + 1). \(entry.initials)")
+                                    .foregroundColor(CRT.text)
+                                Spacer()
+                                Text("\(entry.score)")
+                                    .foregroundColor(CRT.orange)
+                            }
+                            .font(.system(size: 16, weight: .medium, design: .serif))
+                        }
+                    }
+                    Button("Play again") {
+                        gameVM.setupGame()
+                        gameVM.startGame()
+                    }
+                    .font(.system(size: min(24, window.height * 0.035), weight: .bold, design: .serif))
+                    .foregroundColor(.white)
+                    .padding(.horizontal, 36)
+                    .padding(.vertical, 14)
+                    .background(CRT.orange)
+                    .clipShape(RoundedRectangle(cornerRadius: 22))
+                }
             }
         }
+        .onAppear { board = HighScoreBoard.load() }
+    }
+
+    private var initialsPicker: some View {
+        VStack(spacing: 10) {
+            Text("New high score")
+                .font(.system(size: 16, weight: .bold, design: .serif))
+                .foregroundColor(CRT.text)
+            HStack(spacing: 16) {
+                ForEach(0..<3, id: \.self) { index in
+                    VStack(spacing: 6) {
+                        Button("+") { bump(index, 1) }
+                        Text(letters[index])
+                            .font(.system(size: 28, weight: .bold, design: .serif))
+                            .foregroundColor(CRT.orange)
+                            .frame(width: 36)
+                        Button("−") { bump(index, -1) }
+                    }
+                    .font(.system(size: 18, weight: .bold, design: .serif))
+                    .foregroundColor(CRT.text)
+                }
+            }
+            Button("Save \(initials)") {
+                let entry = HighScoreEntry(initials: initials, score: gameVM.score)
+                board = HighScoreBoard.insert(entry, into: board)
+                HighScoreBoard.save(board)
+                saved = true
+            }
+            .font(.system(size: 16, weight: .bold, design: .serif))
+            .foregroundColor(CRT.orange)
+        }
+    }
+
+    private func bump(_ index: Int, _ delta: Int) {
+        let alphabet = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+        let current = alphabet.firstIndex(of: Character(letters[index])) ?? 0
+        letters[index] = String(alphabet[(current + delta + 26) % 26])
     }
 }
 
