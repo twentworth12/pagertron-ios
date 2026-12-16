@@ -94,7 +94,7 @@ Pagertron/Pagertron/          SwiftUI app
   ScoreboardStore.swift       best score and streak for the widget
   CRTGlass.swift              Liquid Glass, or a frosted fallback
   Pagertron.entitlements      Game Center and the App Group
-PagertronWidget/              home screen widget (`tomwentworth.Pagertron.widget`)
+Pagertron/PagertronWidget/    home screen widget (`tomwentworth.Pagertron.widget`)
   Duo.swift                   fold, camera, and hinge padding
   PlayfieldLayout.swift       resize math and where controls sit
   AudioManager.swift
