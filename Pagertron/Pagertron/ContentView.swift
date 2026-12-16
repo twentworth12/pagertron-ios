@@ -166,8 +166,8 @@ struct MenuView: View {
             .foregroundColor(.white)
             .padding(.horizontal, 40)
             .padding(.vertical, 18)
-            .background(CRT.orange)
-            .clipShape(RoundedRectangle(cornerRadius: 25))
+            .background(CRT.orange.opacity(0.88), in: RoundedRectangle(cornerRadius: 25))
+            .crtGlass(cornerRadius: 25)
             .scaleEffect(pulseScale)
 
             BlinkingText(text: "Insert coin")
@@ -393,6 +393,31 @@ struct FinaleView: View {
                     Text("Score \(gameVM.score)")
                         .font(.system(size: min(28, window.height * 0.045), weight: .bold, design: .serif))
                         .foregroundColor(CRT.orange)
+                    Text(gameVM.shift.label)
+                        .font(.system(size: 16, weight: .medium, design: .serif))
+                        .foregroundColor(CRT.muted)
+                    Text("Root cause: \(gameVM.rootCause)")
+                        .font(.system(size: 16, weight: .bold, design: .serif))
+                        .foregroundColor(CRT.text)
+                        .multilineTextAlignment(.center)
+                    Text("Hit rate \(String(format: "%.1f", gameVM.hitRate))%")
+                        .font(.system(size: 16, weight: .medium, design: .serif))
+                        .foregroundColor(CRT.orange)
+                    if !gameVM.timeline.isEmpty {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("TIMELINE")
+                                .font(.system(size: 13, weight: .bold, design: .serif))
+                                .foregroundColor(CRT.orange)
+                                .tracking(1)
+                            ForEach(gameVM.timeline) { event in
+                                Text("\(Int(event.time))s  \(event.text)")
+                                    .font(.system(size: 14, weight: .medium, design: .serif))
+                                    .foregroundColor(CRT.text)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                     if HighScoreBoard.qualifies(gameVM.score, in: board), !saved {
                         initialsPicker
                     }

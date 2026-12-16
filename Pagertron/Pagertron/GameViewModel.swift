@@ -26,6 +26,13 @@ class GameViewModel: ObservableObject {
     @Published var killCount: Int = 0
     @Published var weaponUpgraded = false
     @Published var weaponUpgradeRemaining: Double = 0
+    @Published var shift: OnCallShift = .day
+    @Published var flags: [FeatureFlag: Double] = [:]
+    @Published var pickups: [Pickup] = []
+    @Published var banner: String?
+    @Published var isPaused = false
+    @Published var timeline: [RunEvent] = []
+    let rootCause = ShiftRules.rootCause
     
     @Published var konamiActive = false
     @Published var konamiInput: [String] = []
@@ -49,6 +56,9 @@ class GameViewModel: ObservableObject {
     private var bugSpawnTimer: Timer?
     private var bugHasAppearedThisLevel: Bool = false
     private var awaitingPlayfieldSpawn = false
+    private var runTime: TimeInterval = 0
+    private var framesSinceSample = 0
+    private var history = SnapshotRing()
     
     init() {
         setupGame()
@@ -61,6 +71,8 @@ class GameViewModel: ObservableObject {
         let armed = konamiActive
         setupGame()
         konamiActive = armed
+        shift = OnCallShift.allCases.randomElement() ?? .day
+        record("Started a \(shift.label.lowercased())")
         gameState = .playing
         if playfield.width > 1, playfield.height > 1 {
             setupLevel()
@@ -103,6 +115,11 @@ class GameViewModel: ObservableObject {
                 currentBug.position = PlayfieldMath.scaled(currentBug.position, from: old, to: newSize)
                 bug = currentBug
             }
+            pickups = pickups.map { pickup in
+                var copy = pickup
+                copy.position = PlayfieldMath.scaled(copy.position, from: old, to: newSize)
+                return copy
+            }
             playfield = newSize
         } else if old.width <= 1 || old.height <= 1 {
             playfield = newSize
@@ -122,6 +139,14 @@ class GameViewModel: ObservableObject {
         killCount = 0
         weaponUpgraded = false
         weaponUpgradeRemaining = 0
+        flags = [:]
+        pickups = []
+        banner = nil
+        isPaused = false
+        timeline = []
+        runTime = 0
+        framesSinceSample = 0
+        history = SnapshotRing()
         player = Player(in: playfield)
         pagers = []
         missiles = []
@@ -145,8 +170,17 @@ class GameViewModel: ObservableObject {
             return
         }
         awaitingPlayfieldSpawn = false
+        history = SnapshotRing()
         let pagerCount = 5 + level
+        let severity = Severity.forLevel(level)
+        let text = severity.banner
+        banner = text
+        record("Level \(level) is \(severity.rawValue.uppercased())")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
+            if self.banner == text { self.banner = nil }
+        }
         pagers = generateRandomPagers(count: pagerCount)
+        pickups = []
         missiles = []
         explosions = []
         floatingScores = []
@@ -249,6 +283,17 @@ class GameViewModel: ObservableObject {
         
         guard gameState == .playing else { return }
         guard playfield.width > 1, playfield.height > 1 else { return }
+        if isPaused { return }
+        
+        runTime += deltaTime
+        framesSinceSample += 1
+        if framesSinceSample >= 6 {
+            framesSinceSample = 0
+            history.record(currentSample())
+        }
+
+        let nextFlags = ShiftRules.tickFlags(flags, delta: deltaTime)
+        if nextFlags != flags { flags = nextFlags }
         
         // Update player
         if player.isThrusting {
@@ -274,17 +319,9 @@ class GameViewModel: ObservableObject {
 
         // Handle continuous shooting (after initial shot)
         if isShooting {
-            let currentTime = Date()
             let shotInterval = GameRules.shotInterval(upgraded: weaponUpgraded)
-            if currentTime.timeIntervalSince(lastShotTime) >= shotInterval {
-                let missile = Missile(
-                    position: player.position,
-                    direction: player.rotation,
-                    isKonami: konamiActive
-                )
-                missiles.append(missile)
-                totalMissilesFired += 1
-                lastShotTime = currentTime
+            if Date().timeIntervalSince(lastShotTime) >= shotInterval {
+                fireMissiles()
             }
         }
         
@@ -300,7 +337,12 @@ class GameViewModel: ObservableObject {
         // Update pagers
         pagers = pagers.compactMap { pager in
             var updatedPager = pager
-            updatedPager.update(deltaTime: deltaTime, playerPosition: player.position, level: level)
+            updatedPager.update(
+                deltaTime: deltaTime,
+                playerPosition: player.position,
+                level: level,
+                speedScale: ShiftRules.pagerSpeedScale(level: level, shift: shift, slow: flags[.slowPagers] != nil)
+            )
             return updatedPager.shouldRemove ? nil : updatedPager
         }
         
@@ -319,6 +361,13 @@ class GameViewModel: ObservableObject {
         }
         
         // Update bug
+        pickups = pickups.map { pickup in
+            var copy = pickup
+            copy.update(deltaTime: deltaTime, bounds: playfield)
+            return copy
+        }
+        collectPickups()
+
         if var currentBug = bug {
             currentBug.update(deltaTime: deltaTime, bounds: playfield)
             if currentBug.shouldRemove {
@@ -357,9 +406,11 @@ class GameViewModel: ObservableObject {
                     explosions.append(Explosion(position: pager.position))
                     
                     // Add score
-                    let points = konamiActive ? 200 : 100
+                    let base = konamiActive ? 200 : 100
+                    let points = ShiftRules.points(base: base, double: flags[.doublePoints] != nil, shift: shift)
                     score += points
                     floatingScores.append(FloatingScore(score: points, position: pager.position))
+                    maybeDropPickup(at: pager.position)
                     
                     // Track pager kill
                     totalPagersKilled += 1
@@ -368,6 +419,7 @@ class GameViewModel: ObservableObject {
                         weaponUpgraded = true
                         weaponUpgradeRemaining = GameRules.weaponDuration
                         floatingScores.append(FloatingScore(text: "2x FIRE RATE", position: pager.position))
+                        record("Fire rate doubled")
                     }
                     Feel.crunch()
                     
@@ -391,8 +443,10 @@ class GameViewModel: ObservableObject {
                     explosions.append(Explosion(position: bugCenter))
                     
                     // Award 500 points for bug kill
-                    score += 500
-                    floatingScores.append(FloatingScore(score: 500, position: bugCenter, isBugScore: true))
+                    let points = ShiftRules.points(base: 500, double: flags[.doublePoints] != nil, shift: shift)
+                    score += points
+                    floatingScores.append(FloatingScore(score: points, position: bugCenter, isBugScore: true))
+                    record("Squashed a bug")
                     
                     // Track bug kill
                     totalBugsKilled += 1
@@ -409,7 +463,7 @@ class GameViewModel: ObservableObject {
         }
         
         // Player-Pager collisions - only if game is playing and player is not invulnerable
-        if gameState == .playing && !player.isInvulnerable {
+        if gameState == .playing && !player.isInvulnerable && flags[.shieldEnabled] == nil {
             for pager in pagers {
                 if !pager.isExploding &&
                    distance(from: player.position, to: pager.position) < GameConstants.collisionRadius {
@@ -437,6 +491,7 @@ class GameViewModel: ObservableObject {
         }
 
         lives = 0
+        record("Lost the last life")
         // Use async to avoid publishing changes during view updates
         DispatchQueue.main.async {
             self.gameOver()
@@ -490,7 +545,10 @@ class GameViewModel: ObservableObject {
     }
     
     func setThrusting(_ isThrusting: Bool) {
-        guard gameState == .playing else { return }
+        guard gameState == .playing, !isPaused else {
+            player.isThrusting = false
+            return
+        }
         player.isThrusting = isThrusting
     }
     
@@ -499,20 +557,105 @@ class GameViewModel: ObservableObject {
         rotationDirection = direction
     }
     
+    func setPaused(_ paused: Bool) {
+        isPaused = paused
+        if paused {
+            isShooting = false
+            player.isThrusting = false
+        }
+    }
+
     func setShooting(_ isShooting: Bool) {
-        guard gameState == .playing else { return }
+        guard gameState == .playing, !isPaused else { return }
         self.isShooting = isShooting
         if isShooting {
-            // Fire immediately when button is first pressed
-            let missile = Missile(
-                position: player.position,
-                direction: player.rotation,
-                isKonami: konamiActive
-            )
-            missiles.append(missile)
-            totalMissilesFired += 1
-            lastShotTime = Date()
+            fireMissiles()
         }
+    }
+
+    private func fireMissiles() {
+        let spread = flags[.spreadShot] != nil
+        for direction in ShiftRules.shotDirections(facing: player.rotation, spread: spread) {
+            missiles.append(Missile(position: player.position, direction: direction, isKonami: konamiActive))
+            totalMissilesFired += 1
+        }
+        lastShotTime = Date()
+    }
+
+    private func currentSample() -> MotionSample {
+        MotionSample(
+            t: runTime,
+            player: player.position,
+            velocity: player.velocity,
+            rotation: player.rotation,
+            pagers: Dictionary(uniqueKeysWithValues: pagers.map { ($0.id, $0.position) }),
+            bug: bug?.position,
+            missiles: Dictionary(uniqueKeysWithValues: missiles.map { ($0.id, $0.position) })
+        )
+    }
+
+    private func maybeDropPickup(at origin: CGPoint) {
+        guard pickups.count < 2 else { return }
+        let roll = Double.random(in: 0...1)
+        let kind: PickupKind
+        if roll < ShiftRules.rollbackOdds {
+            kind = .rollback
+        } else if roll < ShiftRules.rollbackOdds + ShiftRules.flagOdds, let flag = FeatureFlag.allCases.randomElement() {
+            kind = .flag(flag)
+        } else {
+            return
+        }
+        let spot = CGPoint(x: min(max(30, origin.x + 36), playfield.width - 30), y: min(max(30, origin.y), playfield.height - 30))
+        pickups.append(Pickup(position: spot, kind: kind))
+    }
+
+    private func collectPickups() {
+        var kept: [Pickup] = []
+        for pickup in pickups {
+            if distance(from: player.position, to: pickup.position) < GameConstants.collisionRadius + 16 {
+                switch pickup.kind {
+                case .rollback:
+                    applyRollback()
+                case .flag(let flag):
+                    flags[flag] = flag.duration
+                    record("Enabled \(flag.rawValue)")
+                    floatingScores.append(FloatingScore(text: flag.rawValue, position: pickup.position))
+                }
+            } else {
+                kept.append(pickup)
+            }
+        }
+        if kept.count != pickups.count { pickups = kept }
+    }
+
+    private func applyRollback() {
+        guard let sample = history.rewind(now: runTime, seconds: 3) else {
+            floatingScores.append(FloatingScore(text: "Nothing to roll back", position: player.position))
+            return
+        }
+        player.position = sample.player
+        player.velocity = sample.velocity
+        player.rotation = sample.rotation
+        for index in pagers.indices {
+            if let position = sample.pagers[pagers[index].id] {
+                pagers[index].position = position
+            }
+        }
+        for index in missiles.indices {
+            if let position = sample.missiles[missiles[index].id] {
+                missiles[index].position = position
+            }
+        }
+        if var current = bug, let position = sample.bug {
+            current.position = position
+            bug = current
+        }
+        floatingScores.append(FloatingScore(text: "Rolled back to last good deploy", position: player.position))
+        record("Rolled back to last good deploy")
+    }
+
+    private func record(_ text: String) {
+        timeline.append(RunEvent(time: runTime, text: text))
     }
     
     func setPlayerRotation(_ degrees: Double) {

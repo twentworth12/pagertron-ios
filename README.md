@@ -8,13 +8,27 @@ The ship is the fire. Pagers drift toward you. You start with 3 lives. A hit sen
 
 The joystick sits at the bottom left. Push it to turn and thrust. Hold the right side of the screen to shoot.
 
-Each pager you destroy is worth 100 points. A bug appears once per level. Shoot it for 500 points and a life. Every 10 pagers, your fire rate doubles for 10 seconds. The next level brings more pagers, and they move a little faster. Every five levels the game pauses on an On-Call Engineer award and shows your shots, kills, bugs, hit rate, and a short escalation-policy line.
+Each pager you destroy is worth 100 points. A bug appears once per level. Shoot it for 500 points and a life. Every 10 pagers, your fire rate doubles for 10 seconds. Destroying a pager can also drop a pickup.
+
+- **Rollback** (rewind mark) puts every ship, pager, bug, and missile back about 3 seconds. The screen says rolled back to the last good deploy.
+- **shield_enabled** ignores hits for 8 seconds.
+- **slow_pagers** slows the pagers for 8 seconds.
+- **spread_shot** fires three shots for 8 seconds.
+- **double_points** doubles points for 8 seconds.
+
+Each flag shows as a switch on the left. Pause is under the score. The pause screen can declare an incident.
+
+A run is a day, night, or weekend shift, chosen at random. Night darkens the screen. Weekend pagers are faster and points are worth 1.5 times as much. Levels are grouped SEV4, SEV3, SEV2, then SEV1, and a banner names the severity. Higher severities are faster on top of the usual per-level speed.
+
+The next level brings more pagers. Every five levels the game pauses on an On-Call Engineer award and shows your shots, kills, bugs, hit rate, and a short escalation-policy line.
 
 Swipe up, up, down, down, left, right, left, right on the title to arm the Konami code before you start. Shots are much bigger while it lasts.
 
 **Declare incident** on the title opens a status page that says all systems are pagered.
 
-When the run ends, the finale shows your score. If it belongs in the top 10, enter three initials. The table is saved on the device. **Play again** starts a new run.
+When the run ends, the finale is a postmortem: the shift, a timeline, root cause pager fatigue, hit rate, and your score. If the score belongs in the top 10, enter three initials. The table is saved on the device. **Play again** starts a new run.
+
+Score and level panels, the pause button, and the start button use Liquid Glass on iOS 26 and later, and a frosted material on iOS 18.5.
 
 **Mute** on the title, or Mute in the Settings app, silences the music and the sound effects. A buzz plays when pagers spawn, a crunch on each kill, and a thud when you lose the last life. The phone haptics match those moments. **Invert Movement Controls** is in Settings too. If another app is already playing audio, Pagertron starts quiet.
 
@@ -58,6 +72,8 @@ Pagertron/Pagertron/          SwiftUI app
   HighScoreBoard.swift        top 10 scores on the device
   SoundEffects.swift          synthesized sounds and haptics
   StatusPageView.swift        "All systems pagered"
+  PowerUps.swift              rollback, flags, severity, shifts
+  CRTGlass.swift              Liquid Glass, or a frosted fallback
   Duo.swift                   fold, camera, and hinge padding
   PlayfieldLayout.swift       resize math and where controls sit
   AudioManager.swift
