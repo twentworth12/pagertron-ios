@@ -59,6 +59,9 @@ class GameViewModel: ObservableObject {
     private var runTime: TimeInterval = 0
     private var framesSinceSample = 0
     private var history = SnapshotRing()
+    private var stormWavesLeft = 0
+    private var stormTimer = 15.0
+    private var bossMiniTimer = 4.0
     
     init() {
         setupGame()
@@ -180,6 +183,15 @@ class GameViewModel: ObservableObject {
             if self.banner == text { self.banner = nil }
         }
         pagers = generateRandomPagers(count: pagerCount)
+        stormWavesLeft = EnemyRules.stormWaves(forLevel: level)
+        stormTimer = 15
+        bossMiniTimer = 4
+        if shift == .weekend, level >= 5 {
+            GameCenterClient.unlock(GameCenterIDs.survivedWeekend)
+        }
+        if level >= 10 {
+            GameCenterClient.unlock(GameCenterIDs.reachedSEV1)
+        }
         pickups = []
         missiles = []
         explosions = []
@@ -202,7 +214,7 @@ class GameViewModel: ObservableObject {
         let maxX = max(0, bounds.width - GameConstants.pagerSize)
         let maxY = max(0, bounds.height - GameConstants.pagerSize)
         
-        for _ in 0..<count {
+        for kind in EnemyRules.roster(level: level, count: count) {
             var position = center
             var attempts = 0
             repeat {
@@ -213,7 +225,7 @@ class GameViewModel: ObservableObject {
                 attempts += 1
             } while distance(from: position, to: center) < GameConstants.safeDistance && attempts < 40
             
-            newPagers.append(Pager(position: position))
+            newPagers.append(Pager(position: position, kind: kind))
         }
         
         return newPagers
@@ -367,6 +379,7 @@ class GameViewModel: ObservableObject {
             return copy
         }
         collectPickups()
+        updateWaves(deltaTime: deltaTime)
 
         if var currentBug = bug {
             currentBug.update(deltaTime: deltaTime, bounds: playfield)
@@ -395,18 +408,25 @@ class GameViewModel: ObservableObject {
         // Missile-Pager collisions
         for (missileIndex, missile) in missiles.enumerated().reversed() {
             for (pagerIndex, pager) in pagers.enumerated().reversed() {
-                if !pager.isExploding && 
-                   distance(from: missile.position, to: pager.position) < GameConstants.collisionRadius {
+                let hitRadius = pager.kind == .boss ? GameConstants.collisionRadius * 2 : GameConstants.collisionRadius
+                if !pager.isExploding &&
+                   distance(from: missile.position, to: pager.position) < hitRadius {
                     
                     // Remove missile
                     missiles.remove(at: missileIndex)
                     
+                    if EnemyRules.hitsAfterShot(pagers[pagerIndex].hitsRemaining) > 0 {
+                        pagers[pagerIndex].hitsRemaining = EnemyRules.hitsAfterShot(pagers[pagerIndex].hitsRemaining)
+                        break
+                    }
+
                     // Explode pager
                     pagers[pagerIndex].isExploding = true
+                    pagers[pagerIndex].hitsRemaining = 0
                     explosions.append(Explosion(position: pager.position))
                     
                     // Add score
-                    let base = konamiActive ? 200 : 100
+                    let base = (konamiActive && pager.kind == .standard) ? 200 : pager.kind.score
                     let points = ShiftRules.points(base: base, double: flags[.doublePoints] != nil, shift: shift)
                     score += points
                     floatingScores.append(FloatingScore(score: points, position: pager.position))
@@ -450,6 +470,11 @@ class GameViewModel: ObservableObject {
                     
                     // Track bug kill
                     totalBugsKilled += 1
+                    let lifetime = UserDefaults.standard.integer(forKey: "pagertron.lifetimeBugs") + 1
+                    UserDefaults.standard.set(lifetime, forKey: "pagertron.lifetimeBugs")
+                    if lifetime >= 100 {
+                        GameCenterClient.unlock(GameCenterIDs.squashed100)
+                    }
                     lives = GameRules.livesAfterBug(lives)
                     Feel.crunch()
                     
@@ -501,6 +526,8 @@ class GameViewModel: ObservableObject {
     private func gameOver() {
         gameState = .finale
         Feel.thud()
+        ScoreboardStore.recordAndSave(score: score)
+        GameCenterClient.submit(score: score)
         stopGameLoop()
         // Switch back to intro music
         AudioManager.shared.playIntroMusic()
@@ -652,6 +679,40 @@ class GameViewModel: ObservableObject {
         }
         floatingScores.append(FloatingScore(text: "Rolled back to last good deploy", position: player.position))
         record("Rolled back to last good deploy")
+        GameCenterClient.unlock(GameCenterIDs.firstRollback)
+    }
+
+    private func updateWaves(deltaTime: Double) {
+        if pagers.contains(where: { $0.kind == .boss && !$0.isExploding }) {
+            bossMiniTimer -= deltaTime
+            if bossMiniTimer <= 0 {
+                bossMiniTimer = 4
+                spawnEdgePager(kind: .mini)
+            }
+        }
+        guard stormWavesLeft > 0 else { return }
+        stormTimer -= deltaTime
+        guard stormTimer <= 0 else { return }
+        stormWavesLeft -= 1
+        stormTimer = 15
+        for _ in 0..<4 {
+            spawnEdgePager(kind: .standard)
+        }
+        record("Pager storm")
+    }
+
+    private func spawnEdgePager(kind: PagerKind) {
+        let bounds = playfield
+        guard bounds.width > 1, bounds.height > 1 else { return }
+        let edge = Int.random(in: 0..<4)
+        let position: CGPoint
+        switch edge {
+        case 0: position = CGPoint(x: CGFloat.random(in: 0...bounds.width), y: 20)
+        case 1: position = CGPoint(x: CGFloat.random(in: 0...bounds.width), y: bounds.height - 20)
+        case 2: position = CGPoint(x: 20, y: CGFloat.random(in: 0...bounds.height))
+        default: position = CGPoint(x: bounds.width - 20, y: CGFloat.random(in: 0...bounds.height))
+        }
+        pagers.append(Pager(position: position, kind: kind))
     }
 
     private func record(_ text: String) {

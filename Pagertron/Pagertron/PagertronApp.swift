@@ -12,6 +12,7 @@ struct PagertronApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView()
+                .onAppear { GameCenterClient.start() }
         }
     }
 }

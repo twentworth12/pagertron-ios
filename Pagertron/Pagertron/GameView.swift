@@ -222,10 +222,16 @@ struct GameView: View {
                 with: .color(.red.opacity(1.0 - pager.explosionTime * 2))
             )
         } else {
-            let pagerText = Text("📟")
-                .font(.system(size: GameConstants.pagerSize))
-
-            context.draw(pagerText, at: pager.position)
+            let distance = hypot(pager.position.x - gameVM.player.position.x, pager.position.y - gameVM.player.position.y)
+            let opacity = pager.kind == .silent ? EnemyRules.silentOpacity(distance: distance) : 1
+            let size = pager.kind == .boss ? GameConstants.pagerSize * 2.4 : (pager.kind == .mini ? 18 : GameConstants.pagerSize)
+            let mark = pager.kind == .boss ? "📟" : "📟"
+            var faded = context
+            faded.opacity = opacity
+            faded.draw(Text(mark).font(.system(size: size)), at: pager.position)
+            if pager.kind == .vibrating, pager.dashRemaining > 0 {
+                faded.draw(Text("📳").font(.system(size: 14)), at: CGPoint(x: pager.position.x + 16, y: pager.position.y - 16))
+            }
         }
     }
 

@@ -23,8 +23,13 @@
 		};
 /* End PBXContainerItemProxy section */
 
+/* Begin PBXBuildFile section */
+		AA6710042E143A2B0001D290 /* PagertronWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = AA6710022E143A2B0001D290 /* PagertronWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
 /* Begin PBXFileReference section */
 		249467E82E143A290001D290 /* Pagertron.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Pagertron.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		AA6710022E143A2B0001D290 /* PagertronWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = PagertronWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		249467F52E143A2B0001D290 /* PagertronTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PagertronTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		249467FF2E143A2B0001D290 /* PagertronUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PagertronUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -32,7 +37,18 @@
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		249467EA2E143A290001D290 /* Pagertron */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				AA67100E2E143A2B0001D290 /* Exceptions for "Pagertron" folder in "PagertronWidget" target */,
+			);
 			path = Pagertron;
+			sourceTree = "<group>";
+		};
+		AA6710012E143A2B0001D290 /* PagertronWidget */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				AA67100F2E143A2B0001D290 /* Exceptions for "PagertronWidget" folder in "PagertronWidget" target */,
+			);
+			path = PagertronWidget;
 			sourceTree = "<group>";
 		};
 		249467F82E143A2B0001D290 /* PagertronTests */ = {
@@ -46,6 +62,38 @@
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		AA6710052E143A2B0001D290 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				AA6710042E143A2B0001D290 /* PagertronWidget.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		AA67100E2E143A2B0001D290 /* Exceptions for "Pagertron" folder in "PagertronWidget" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				ScoreboardStore.swift,
+			);
+			target = AA6710032E143A2B0001D290 /* PagertronWidget */;
+		};
+		AA67100F2E143A2B0001D290 /* Exceptions for "PagertronWidget" folder in "PagertronWidget" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+				PagertronWidget.entitlements,
+			);
+			target = AA6710032E143A2B0001D290 /* PagertronWidget */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		249467E52E143A290001D290 /* Frameworks */ = {
@@ -69,6 +117,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		AA6710062E143A2B0001D290 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -76,6 +131,7 @@
 			isa = PBXGroup;
 			children = (
 				249467EA2E143A290001D290 /* Pagertron */,
+				AA6710012E143A2B0001D290 /* PagertronWidget */,
 				249467F82E143A2B0001D290 /* PagertronTests */,
 				249468022E143A2B0001D290 /* PagertronUITests */,
 				249467E92E143A290001D290 /* Products */,
@@ -86,6 +142,7 @@
 			isa = PBXGroup;
 			children = (
 				249467E82E143A290001D290 /* Pagertron.app */,
+				AA6710022E143A2B0001D290 /* PagertronWidget.appex */,
 				249467F52E143A2B0001D290 /* PagertronTests.xctest */,
 				249467FF2E143A2B0001D290 /* PagertronUITests.xctest */,
 			);
@@ -102,6 +159,7 @@
 				249467E42E143A290001D290 /* Sources */,
 				249467E52E143A290001D290 /* Frameworks */,
 				249467E62E143A290001D290 /* Resources */,
+				AA6710052E143A2B0001D290 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
@@ -163,6 +221,28 @@
 			productReference = 249467FF2E143A2B0001D290 /* PagertronUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		AA6710032E143A2B0001D290 /* PagertronWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AA67100B2E143A2B0001D290 /* Build configuration list for PBXNativeTarget "PagertronWidget" */;
+			buildPhases = (
+				AA6710072E143A2B0001D290 /* Sources */,
+				AA6710062E143A2B0001D290 /* Frameworks */,
+				AA6710082E143A2B0001D290 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				AA6710012E143A2B0001D290 /* PagertronWidget */,
+			);
+			name = PagertronWidget;
+			packageProductDependencies = (
+			);
+			productName = PagertronWidget;
+			productReference = AA6710022E143A2B0001D290 /* PagertronWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -184,6 +264,9 @@
 						CreatedOnToolsVersion = 16.4;
 						TestTargetID = 249467E72E143A290001D290;
 					};
+					AA6710032E143A2B0001D290 = {
+						CreatedOnToolsVersion = 16.4;
+					};
 				};
 			};
 			buildConfigurationList = 249467E32E143A290001D290 /* Build configuration list for PBXProject "Pagertron" */;
@@ -203,6 +286,7 @@
 				249467E72E143A290001D290 /* Pagertron */,
 				249467F42E143A2B0001D290 /* PagertronTests */,
 				249467FE2E143A2B0001D290 /* PagertronUITests */,
+				AA6710032E143A2B0001D290 /* PagertronWidget */,
 			);
 		};
 /* End PBXProject section */
@@ -229,6 +313,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		AA6710082E143A2B0001D290 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -247,6 +338,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		249467FB2E143A2B0001D290 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AA6710072E143A2B0001D290 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -408,6 +506,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.1;
+				CODE_SIGN_ENTITLEMENTS = Pagertron/Pagertron.entitlements;
 				PRODUCT_BUNDLE_IDENTIFIER = tomwentworth.Pagertron;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -436,6 +535,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.1;
+				CODE_SIGN_ENTITLEMENTS = Pagertron/Pagertron.entitlements;
 				PRODUCT_BUNDLE_IDENTIFIER = tomwentworth.Pagertron;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -496,6 +596,58 @@
 			};
 			name = Debug;
 		};
+		AA6710092E143A2B0001D290 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = PagertronWidget/PagertronWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 4FV4P73BFT;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = PagertronWidget/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Pagertron;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.5;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.1;
+				PRODUCT_BUNDLE_IDENTIFIER = tomwentworth.Pagertron.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		AA67100A2E143A2B0001D290 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = PagertronWidget/PagertronWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 4FV4P73BFT;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = PagertronWidget/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Pagertron;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.5;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.1;
+				PRODUCT_BUNDLE_IDENTIFIER = tomwentworth.Pagertron.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 		249468112E143A2B0001D290 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -538,6 +690,15 @@
 			buildConfigurations = (
 				2494680D2E143A2B0001D290 /* Debug */,
 				2494680E2E143A2B0001D290 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AA67100B2E143A2B0001D290 /* Build configuration list for PBXNativeTarget "PagertronWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AA6710092E143A2B0001D290 /* Debug */,
+				AA67100A2E143A2B0001D290 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

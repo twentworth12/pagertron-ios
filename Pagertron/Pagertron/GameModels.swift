@@ -90,12 +90,22 @@ struct Pager {
     var position: CGPoint
     var isExploding: Bool
     var explosionTime: Double
+    var kind: PagerKind
+    var hitsRemaining: Int
+    var dashRemaining: Double
+    var dashCooldown: Double
+    var dashVelocity: CGPoint
     
-    init(position: CGPoint) {
+    init(position: CGPoint, kind: PagerKind = .standard) {
         self.id = UUID()
         self.position = position
         self.isExploding = false
         self.explosionTime = 0
+        self.kind = kind
+        self.hitsRemaining = kind.hits
+        self.dashRemaining = 0
+        self.dashCooldown = 1.2
+        self.dashVelocity = .zero
     }
     
     mutating func update(deltaTime: Double, playerPosition: CGPoint, level: Int, speedScale: CGFloat = 1) {
@@ -107,11 +117,25 @@ struct Pager {
             let dy = playerPosition.y - position.y
             let distance = sqrt(dx * dx + dy * dy)
             
-            if distance > 0 {
+            if kind == .vibrating {
+                dashCooldown -= deltaTime
+                if dashRemaining > 0 {
+                    dashRemaining -= deltaTime
+                    position.x += dashVelocity.x * deltaTime
+                    position.y += dashVelocity.y * deltaTime
+                } else if dashCooldown <= 0 {
+                    dashVelocity = EnemyRules.dashVelocity(from: position, to: playerPosition)
+                    dashRemaining = 0.35
+                    dashCooldown = 1.8
+                }
+            }
+
+            if distance > 0 && dashRemaining <= 0 {
                 // Base speed starts slow, increases 10% per level
                 let baseSpeed: CGFloat = 25
+                let kindScale: CGFloat = kind == .boss ? 0.65 : (kind == .mini ? 1.25 : 1)
                 let speedMultiplier = pow(1.1, Double(level - 1))
-                let speed = baseSpeed * speedMultiplier * speedScale
+                let speed = baseSpeed * speedMultiplier * speedScale * kindScale
                 
                 let normalizedDx = dx / distance
                 let normalizedDy = dy / distance
