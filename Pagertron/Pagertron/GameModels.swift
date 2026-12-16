@@ -9,8 +9,6 @@ import Foundation
 import SwiftUI
 
 struct GameConstants {
-    static var screenWidth: CGFloat { UIScreen.main.bounds.width }
-    static var screenHeight: CGFloat { UIScreen.main.bounds.height }
     static let playerSize: CGFloat = 30
     static let pagerSize: CGFloat = 30
     static let missileSize: CGFloat = 8
@@ -31,23 +29,15 @@ struct Player {
     var isThrusting: Bool
     var invulnerableTime: Double
     
-    init() {
-        self.position = CGPoint(x: GameConstants.screenWidth / 2, y: GameConstants.screenHeight / 2)
-        self.velocity = CGPoint.zero
-        self.rotation = 0
-        self.isThrusting = false
-        self.invulnerableTime = 0
-    }
-    
-    init(withInvulnerability: Bool = false) {
-        self.position = CGPoint(x: GameConstants.screenWidth / 2, y: GameConstants.screenHeight / 2)
+    init(in bounds: CGSize = .zero, withInvulnerability: Bool = false) {
+        self.position = CGPoint(x: bounds.width / 2, y: bounds.height / 2)
         self.velocity = CGPoint.zero
         self.rotation = 0
         self.isThrusting = false
         self.invulnerableTime = withInvulnerability ? 3.0 : 0
     }
     
-    mutating func update(deltaTime: Double) {
+    mutating func update(deltaTime: Double, bounds: CGSize) {
         // Update invulnerability
         if invulnerableTime > 0 {
             invulnerableTime -= deltaTime
@@ -64,11 +54,15 @@ struct Player {
         position.x += velocity.x * deltaTime
         position.y += velocity.y * deltaTime
         
-        // Wrap around screen edges
-        if position.x < 0 { position.x = GameConstants.screenWidth }
-        if position.x > GameConstants.screenWidth { position.x = 0 }
-        if position.y < 0 { position.y = GameConstants.screenHeight }
-        if position.y > GameConstants.screenHeight { position.y = 0 }
+        // Wrap around the playfield. A zero size means layout has not arrived yet.
+        if bounds.width > 0 {
+            if position.x < 0 { position.x = bounds.width }
+            if position.x > bounds.width { position.x = 0 }
+        }
+        if bounds.height > 0 {
+            if position.y < 0 { position.y = bounds.height }
+            if position.y > bounds.height { position.y = 0 }
+        }
     }
     
     var isInvulnerable: Bool {
@@ -166,16 +160,16 @@ struct Missile {
         timeAlive += deltaTime
     }
     
-    var shouldRemove: Bool {
-        return timeAlive > 3.0 || 
-               position.x < -50 || position.x > GameConstants.screenWidth + 50 ||
-               position.y < -50 || position.y > GameConstants.screenHeight + 50
+    func shouldRemove(in bounds: CGSize) -> Bool {
+        return timeAlive > 3.0 ||
+               position.x < -50 || position.x > bounds.width + 50 ||
+               position.y < -50 || position.y > bounds.height + 50
     }
 }
 
 struct Explosion {
     let id: UUID
-    let position: CGPoint
+    var position: CGPoint
     var time: Double
     let duration: Double
     
@@ -225,19 +219,21 @@ struct Bug {
         )
     }
     
-    mutating func update(deltaTime: Double) {
+    mutating func update(deltaTime: Double, bounds: CGSize) {
         position.x += velocity.x * deltaTime
         position.y += velocity.y * deltaTime
         timeAlive += deltaTime
         
-        // Bounce off screen edges
-        if position.x <= 0 || position.x >= GameConstants.screenWidth - GameConstants.bugSize {
+        // Bounce off the playfield. Skip an axis the bug cannot fit on, or it would reverse forever.
+        let limitX = bounds.width - GameConstants.bugSize
+        if limitX > 0 && (position.x <= 0 || position.x >= limitX) {
             velocity.x = -velocity.x
-            position.x = max(0, min(GameConstants.screenWidth - GameConstants.bugSize, position.x))
+            position.x = max(0, min(limitX, position.x))
         }
-        if position.y <= 0 || position.y >= GameConstants.screenHeight - GameConstants.bugSize {
+        let limitY = bounds.height - GameConstants.bugSize
+        if limitY > 0 && (position.y <= 0 || position.y >= limitY) {
             velocity.y = -velocity.y
-            position.y = max(0, min(GameConstants.screenHeight - GameConstants.bugSize, position.y))
+            position.y = max(0, min(limitY, position.y))
         }
     }
     

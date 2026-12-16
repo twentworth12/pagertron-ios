@@ -17,6 +17,8 @@ class GameViewModel: ObservableObject {
     @Published var explosions: [Explosion] = []
     @Published var floatingScores: [FloatingScore] = []
     @Published var bug: Bug? = nil
+    /// Canvas size in points. Spawning, wrapping, and culling all use this, never UIScreen.
+    @Published var playfield: CGSize = .zero
     
     @Published var level: Int = 1
     @Published var score: Int = 0
@@ -42,6 +44,7 @@ class GameViewModel: ObservableObject {
     private var lastShotTime: Date = Date()
     private var bugSpawnTimer: Timer?
     private var bugHasAppearedThisLevel: Bool = false
+    private var awaitingPlayfieldSpawn = false
     
     private let konamiCode = ["ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowLeft", "ArrowRight"]
     
@@ -55,16 +58,63 @@ class GameViewModel: ObservableObject {
     func startGame() {
         setupGame()
         gameState = .playing
-        setupLevel()
+        if playfield.width > 1, playfield.height > 1 {
+            setupLevel()
+        } else {
+            awaitingPlayfieldSpawn = true
+        }
         startGameLoop()
         // Switch to gameplay music
         AudioManager.shared.playGameplayMusic()
+    }
+
+    /// The canvas reports its size here. The first real size places the player.
+    /// Later changes (fold, unfold, rotate, multitasking) scale every object and keep the run going.
+    func resizePlayfield(to newSize: CGSize) {
+        guard newSize.width > 1, newSize.height > 1 else { return }
+        let old = playfield
+        if PlayfieldMath.shouldRescale(from: old, to: newSize) {
+            player.position = PlayfieldMath.scaled(player.position, from: old, to: newSize)
+            pagers = pagers.map { pager in
+                var copy = pager
+                copy.position = PlayfieldMath.scaled(copy.position, from: old, to: newSize)
+                return copy
+            }
+            missiles = missiles.map { missile in
+                var copy = missile
+                copy.position = PlayfieldMath.scaled(copy.position, from: old, to: newSize)
+                return copy
+            }
+            explosions = explosions.map { explosion in
+                var copy = explosion
+                copy.position = PlayfieldMath.scaled(copy.position, from: old, to: newSize)
+                return copy
+            }
+            floatingScores = floatingScores.map { floatingScore in
+                var copy = floatingScore
+                copy.position = PlayfieldMath.scaled(copy.position, from: old, to: newSize)
+                return copy
+            }
+            if var currentBug = bug {
+                currentBug.position = PlayfieldMath.scaled(currentBug.position, from: old, to: newSize)
+                bug = currentBug
+            }
+            playfield = newSize
+        } else if old.width <= 1 || old.height <= 1 {
+            playfield = newSize
+            player.position = CGPoint(x: newSize.width / 2, y: newSize.height / 2)
+        }
+
+        if awaitingPlayfieldSpawn, playfield.width > 1, playfield.height > 1 {
+            awaitingPlayfieldSpawn = false
+            setupLevel()
+        }
     }
     
     func setupGame() {
         level = 1
         score = 0
-        player = Player()
+        player = Player(in: playfield)
         pagers = []
         missiles = []
         explosions = []
@@ -82,6 +132,11 @@ class GameViewModel: ObservableObject {
     }
     
     func setupLevel() {
+        guard playfield.width > 1, playfield.height > 1 else {
+            awaitingPlayfieldSpawn = true
+            return
+        }
+        awaitingPlayfieldSpawn = false
         let pagerCount = 5 + level
         pagers = generateRandomPagers(count: pagerCount)
         missiles = []
@@ -96,17 +151,22 @@ class GameViewModel: ObservableObject {
     
     private func generateRandomPagers(count: Int) -> [Pager] {
         var newPagers: [Pager] = []
-        let centerX = GameConstants.screenWidth / 2
-        let centerY = GameConstants.screenHeight / 2
+        let bounds = playfield
+        guard bounds.width > 1, bounds.height > 1 else { return [] }
+        let center = CGPoint(x: bounds.width / 2, y: bounds.height / 2)
+        let maxX = max(0, bounds.width - GameConstants.pagerSize)
+        let maxY = max(0, bounds.height - GameConstants.pagerSize)
         
         for _ in 0..<count {
-            var position: CGPoint
+            var position = center
+            var attempts = 0
             repeat {
                 position = CGPoint(
-                    x: CGFloat.random(in: 0...(GameConstants.screenWidth - GameConstants.pagerSize)),
-                    y: CGFloat.random(in: 0...(GameConstants.screenHeight - GameConstants.pagerSize))
+                    x: CGFloat.random(in: 0...maxX),
+                    y: CGFloat.random(in: 0...maxY)
                 )
-            } while distance(from: position, to: CGPoint(x: centerX, y: centerY)) < GameConstants.safeDistance
+                attempts += 1
+            } while distance(from: position, to: center) < GameConstants.safeDistance && attempts < 40
             
             newPagers.append(Pager(position: position))
         }
@@ -150,16 +210,21 @@ class GameViewModel: ObservableObject {
     private func spawnBug() {
         guard !bugHasAppearedThisLevel && bug == nil && gameState == .playing else { return }
         
-        let centerX = GameConstants.screenWidth / 2
-        let centerY = GameConstants.screenHeight / 2
+        let bounds = playfield
+        guard bounds.width > 1, bounds.height > 1 else { return }
+        let center = CGPoint(x: bounds.width / 2, y: bounds.height / 2)
+        let maxX = max(0, bounds.width - GameConstants.bugSize)
+        let maxY = max(0, bounds.height - GameConstants.bugSize)
         
-        var position: CGPoint
+        var position = center
+        var attempts = 0
         repeat {
             position = CGPoint(
-                x: CGFloat.random(in: 0...(GameConstants.screenWidth - GameConstants.bugSize)),
-                y: CGFloat.random(in: 0...(GameConstants.screenHeight - GameConstants.bugSize))
+                x: CGFloat.random(in: 0...maxX),
+                y: CGFloat.random(in: 0...maxY)
             )
-        } while distance(from: position, to: CGPoint(x: centerX, y: centerY)) < GameConstants.safeDistance
+            attempts += 1
+        } while distance(from: position, to: center) < GameConstants.safeDistance && attempts < 40
         
         bug = Bug(position: position)
         bugHasAppearedThisLevel = true
@@ -172,6 +237,7 @@ class GameViewModel: ObservableObject {
         lastUpdateTime = currentTime
         
         guard gameState == .playing else { return }
+        guard playfield.width > 1, playfield.height > 1 else { return }
         
         // Update player
         if player.isThrusting {
@@ -201,13 +267,13 @@ class GameViewModel: ObservableObject {
             }
         }
         
-        player.update(deltaTime: deltaTime)
+        player.update(deltaTime: deltaTime, bounds: playfield)
         
         // Update missiles
         missiles = missiles.compactMap { missile in
             var updatedMissile = missile
             updatedMissile.update(deltaTime: deltaTime)
-            return updatedMissile.shouldRemove ? nil : updatedMissile
+            return updatedMissile.shouldRemove(in: playfield) ? nil : updatedMissile
         }
         
         // Update pagers
@@ -233,7 +299,7 @@ class GameViewModel: ObservableObject {
         
         // Update bug
         if var currentBug = bug {
-            currentBug.update(deltaTime: deltaTime)
+            currentBug.update(deltaTime: deltaTime, bounds: playfield)
             if currentBug.shouldRemove {
                 bug = nil
             } else {
