@@ -98,7 +98,7 @@ struct Pager {
         self.explosionTime = 0
     }
     
-    mutating func update(deltaTime: Double, playerPosition: CGPoint, level: Int) {
+    mutating func update(deltaTime: Double, playerPosition: CGPoint, level: Int, speedScale: CGFloat = 1) {
         if isExploding {
             explosionTime += deltaTime
         } else {
@@ -111,7 +111,7 @@ struct Pager {
                 // Base speed starts slow, increases 10% per level
                 let baseSpeed: CGFloat = 25
                 let speedMultiplier = pow(1.1, Double(level - 1))
-                let speed = baseSpeed * speedMultiplier
+                let speed = baseSpeed * speedMultiplier * speedScale
                 
                 let normalizedDx = dx / distance
                 let normalizedDy = dy / distance
@@ -275,6 +275,40 @@ struct FloatingScore {
     var opacity: Double {
         let progress = time / duration
         return 1.0 - progress
+    }
+}
+
+enum PickupKind: Equatable {
+    case rollback
+    case flag(FeatureFlag)
+}
+
+struct Pickup {
+    let id: UUID
+    var position: CGPoint
+    var velocity: CGPoint
+    var kind: PickupKind
+
+    init(position: CGPoint, kind: PickupKind) {
+        self.id = UUID()
+        self.position = position
+        self.kind = kind
+        let angle = Double.random(in: 0...(2 * .pi))
+        let speed: CGFloat = 40
+        self.velocity = CGPoint(x: CGFloat(cos(angle)) * speed, y: CGFloat(sin(angle)) * speed)
+    }
+
+    mutating func update(deltaTime: Double, bounds: CGSize) {
+        position.x += velocity.x * deltaTime
+        position.y += velocity.y * deltaTime
+        if bounds.width > 40, position.x < 20 || position.x > bounds.width - 20 {
+            velocity.x = -velocity.x
+            position.x = min(max(20, position.x), bounds.width - 20)
+        }
+        if bounds.height > 40, position.y < 20 || position.y > bounds.height - 20 {
+            velocity.y = -velocity.y
+            position.y = min(max(20, position.y), bounds.height - 20)
+        }
     }
 }
 

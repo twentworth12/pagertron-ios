@@ -54,6 +54,43 @@ struct GameView: View {
                 }
 
                 if gameVM.gameState == .playing {
+                    let frames = PlayfieldLayout.hudFrames(
+                        size: chrome.size,
+                        safe: chrome.safe,
+                        reserved: chrome.reserved,
+                        fold: chrome.fold,
+                        hinge: chrome.hinge
+                    )
+                    if let banner = gameVM.banner {
+                        Text(banner)
+                            .font(.system(size: 16, weight: .bold, design: .serif))
+                            .foregroundColor(CRT.orange)
+                            .lineLimit(2)
+                            .minimumScaleFactor(0.6)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .frame(maxWidth: 240)
+                            .crtGlass()
+                            .position(PlayfieldLayout.bannerCenter(
+                                size: chrome.size,
+                                safe: chrome.safe,
+                                reserved: chrome.reserved,
+                                fold: chrome.fold,
+                                hinge: chrome.hinge
+                            ))
+                            .allowsHitTesting(false)
+                    }
+                    Button(gameVM.isPaused ? "Resume" : "Pause") {
+                        gameVM.setPaused(!gameVM.isPaused)
+                    }
+                    .font(.system(size: 14, weight: .bold, design: .serif))
+                    .foregroundColor(CRT.orange)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .crtGlass(cornerRadius: 14)
+                    .position(x: frames.score.midX, y: frames.score.maxY + 78)
+
                     ModernControlsView(
                         gameVM: gameVM,
                         joystickOffset: $joystickOffset,
@@ -69,6 +106,10 @@ struct GameView: View {
                         )
                     )
                 }
+
+                if gameVM.isPaused {
+                    PauseCover(gameVM: gameVM, chrome: chrome)
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -80,6 +121,11 @@ struct GameView: View {
 
         for pager in gameVM.pagers {
             drawPager(context: context, pager: pager)
+        }
+
+        for pickup in gameVM.pickups {
+            let mark = pickup.kind == .rollback ? "⏪" : "🚩"
+            context.draw(Text(mark).font(.system(size: 28)), at: pickup.position)
         }
 
         if let bug = gameVM.bug {
@@ -98,6 +144,10 @@ struct GameView: View {
 
         for floatingScore in gameVM.floatingScores {
             drawFloatingScore(context: context, floatingScore: floatingScore)
+        }
+
+        if gameVM.shift == .night {
+            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.black.opacity(0.42)))
         }
     }
 
@@ -253,6 +303,12 @@ struct HUDView: View {
                         .font(.system(size: 13, weight: .bold, design: .serif))
                         .foregroundColor(CRT.orange)
                 }
+                Text(gameVM.shift.label)
+                    .font(.system(size: 12, weight: .bold, design: .serif))
+                    .foregroundColor(CRT.orange)
+                ForEach(Array(gameVM.flags.keys), id: \.self) { flag in
+                    FlagChip(name: flag.title, on: true)
+                }
             }
             .frame(maxWidth: max(frames.score.width, 0), alignment: .leading)
             .offset(x: frames.score.minX, y: frames.score.minY)
@@ -282,14 +338,69 @@ struct HUDView: View {
         }
         .padding(.horizontal, title == "Konami" ? 12 : 16)
         .padding(.vertical, title == "Konami" ? 8 : 10)
-        .background(
-            ZStack {
-                RoundedRectangle(cornerRadius: 8)
-                    .fill(Color.white.opacity(0.95))
-                RoundedRectangle(cornerRadius: 8)
-                    .stroke(CRT.orange, lineWidth: 2)
+        .crtGlass()
+    }
+}
+
+private struct PauseCover: View {
+    @ObservedObject var gameVM: GameViewModel
+    var chrome: ChromeReading
+    @State private var showStatus = false
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.55).ignoresSafeArea()
+            DuoColumns(chrome: chrome) {
+                VStack(spacing: 12) {
+                    Text("Paused")
+                        .font(.system(size: 36, weight: .bold, design: .serif))
+                        .foregroundColor(CRT.orange)
+                    Text(gameVM.shift.label)
+                        .font(.system(size: 16, weight: .medium, design: .serif))
+                        .foregroundColor(CRT.text)
+                    Button("Resume") { gameVM.setPaused(false) }
+                        .font(.system(size: 20, weight: .bold, design: .serif))
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 28)
+                        .padding(.vertical, 12)
+                        .background(CRT.orange.opacity(0.85), in: Capsule())
+                        .crtGlass(cornerRadius: 22)
+                }
+            } secondary: {
+                Button("Declare incident") { showStatus = true }
+                    .font(.system(size: 18, weight: .bold, design: .serif))
+                    .foregroundColor(CRT.orange)
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 10)
+                    .crtGlass(cornerRadius: 18)
             }
-        )
+        }
+        .sheet(isPresented: $showStatus) { StatusPageView() }
+    }
+}
+
+private struct FlagChip: View {
+    var name: String
+    var on: Bool
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text(name)
+                .font(.system(size: 11, weight: .bold, design: .serif))
+                .foregroundColor(CRT.orange)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+            Capsule()
+                .fill(on ? CRT.orange : Color.gray.opacity(0.45))
+                .frame(width: 36, height: 20)
+                .overlay(alignment: on ? .trailing : .leading) {
+                    Circle().fill(Color.white).padding(2)
+                }
+                .animation(.spring(response: 0.35, dampingFraction: 0.7), value: on)
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .crtGlass(cornerRadius: 12)
     }
 }
 

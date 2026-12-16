@@ -140,6 +140,24 @@ enum PlayfieldLayout {
         }
     }
 
+    /// Status banner sits under the score, on the left of a book hinge and above a laptop hinge.
+    static func bannerCenter(
+        size: CGSize,
+        safe: EdgeInsets,
+        reserved: EdgeInsets,
+        fold: Fold?,
+        hinge: CGRect?
+    ) -> CGPoint {
+        let frames = hudFrames(size: size, safe: safe, reserved: reserved, fold: fold, hinge: hinge)
+        let y = frames.score.maxY + 36
+        switch fold {
+        case .book:
+            return CGPoint(x: frames.score.midX, y: y)
+        case .laptop, nil:
+            return CGPoint(x: (frames.score.midX + frames.level.midX) / 2, y: y)
+        }
+    }
+
     static func announcementCenter(
         size: CGSize,
         safe: EdgeInsets,
