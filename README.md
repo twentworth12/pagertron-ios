@@ -30,6 +30,22 @@ When the run ends, the finale is a postmortem: the shift, a timeline, root cause
 
 Score and level panels, the pause button, and the start button use Liquid Glass on iOS 26 and later, and a frosted material on iOS 18.5.
 
+From level 2 a vibrating pager dashes at you. From level 3 a silent pager stays faint until you are close. From level 4, a few pager storms spawn extra pagers, then stop, so the level can still end. Every 5th level adds a Pagertron boss. It is larger, takes 6 hits, and spawns mini pagers.
+
+## Game Center and the widget
+
+If you are signed in to Game Center, a finished run submits the score and can unlock achievements. If you are not signed in, the game keeps going and nothing is sent.
+
+Create these in App Store Connect:
+
+- Leaderboard `tomwentworth.Pagertron.highscore` (classic, integer, higher is better)
+- Achievement `tomwentworth.Pagertron.squashed100` — Squashed 100 bugs
+- Achievement `tomwentworth.Pagertron.survivedWeekend` — Survived the weekend (reach level 5 on a weekend shift)
+- Achievement `tomwentworth.Pagertron.reachedSEV1` — Reached SEV1
+- Achievement `tomwentworth.Pagertron.firstRollback` — First rollback
+
+The home screen widget shows your best score and on-call streak (days played in a row). The app and the widget share `group.tomwentworth.Pagertron`. The widget bundle id is `tomwentworth.Pagertron.widget`. Both the App Group and that bundle id need to be registered for the team, with the Game Center capability on the app, before the widget and the leaderboard work on a device. Until then, scores still stay on the phone.
+
 **Mute** on the title, or Mute in the Settings app, silences the music and the sound effects. A buzz plays when pagers spawn, a crunch on each kill, and a thud when you lose the last life. The phone haptics match those moments. **Invert Movement Controls** is in Settings too. If another app is already playing audio, Pagertron starts quiet.
 
 ## iPhone Duo
@@ -73,7 +89,12 @@ Pagertron/Pagertron/          SwiftUI app
   SoundEffects.swift          synthesized sounds and haptics
   StatusPageView.swift        "All systems pagered"
   PowerUps.swift              rollback, flags, severity, shifts
+  EnemyKinds.swift            vibrating, silent, storm, and boss pagers
+  GameCenterClient.swift      leaderboard and achievements
+  ScoreboardStore.swift       best score and streak for the widget
   CRTGlass.swift              Liquid Glass, or a frosted fallback
+  Pagertron.entitlements      Game Center and the App Group
+PagertronWidget/              home screen widget (`tomwentworth.Pagertron.widget`)
   Duo.swift                   fold, camera, and hinge padding
   PlayfieldLayout.swift       resize math and where controls sit
   AudioManager.swift
