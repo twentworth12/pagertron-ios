@@ -5,6 +5,8 @@
 
 import Testing
 import CoreGraphics
+import Foundation
+import SwiftUI
 @testable import Pagertron
 
 struct GameRulesBTests {
